@@ -2,26 +2,34 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { getRole, getCookie, clearAuthCookies, getUsername } from '@/lib/auth';
+import { getRoleFallback, getCookie, clearAuthCookies, getUsername, getAuthToken } from '@/lib/auth';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 import { useRouter, usePathname } from 'next/navigation';
 
 export default function Navbar() {
-  const [role, setRole] = useState<string | null>(null);
+  const [role, setRole] = useState<string | null>(getRoleFallback());
   const [username, setUsername] = useState<string | null>(null);
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
     const read = () => {
-      setRole(getRole());
+      setRole(getRoleFallback());
       const u = getCookie('username') || getUsername();
       setUsername(u as string | null);
     };
 
     read();
 
-    const onAuth = () => {
-      read();
+    // NOTE: removed server-side /auth/me call because it wasn't present in the backend
+    // and produced 404 noise in the console. Role detection falls back to cookie/JWT.
+
+    const onAuth = (e: any) => {
+      // if event provides role use it, otherwise fallback
+      const provided = e?.detail?.role;
+      if (provided) setRole(provided);
+      else read();
     };
 
     window.addEventListener('auth-changed', onAuth as EventListener);

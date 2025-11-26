@@ -34,29 +34,39 @@ export default function LoginPage() {
 
       // backend should return token and user (with role)
       const token = data.token || data.data?.token || data.data?.token || null;
-      const role = data.data?.user?.role || data.user?.role || data.role || 'user';
-      const username = data.data?.user?.username || data.user?.username || data.username || null;
+      let role = data.data?.user?.role || data.user?.role || data.role || null;
+      let username = data.data?.user?.username || data.user?.username || data.username || null;
 
       if (token) {
-        // if backend didn't include username separately, try decoding token
+        // if backend didn't include username or role separately, try decoding token
         let finalUsername = username;
-        if (!finalUsername) {
-          try {
-            // dynamic import of parseJwt to avoid circular issues
-            const { parseJwt } = await import('@/lib/auth');
-            const p = parseJwt(token);
-            finalUsername = p?.username || p?.user?.username || p?.usernname || finalUsername;
-          } catch (e) {
-            // ignore
+        let finalRole = role;
+        try {
+          const { parseJwt } = await import('@/lib/auth');
+          const p = parseJwt(token);
+          if (p) {
+            if (!finalUsername) finalUsername = p?.username || p?.user?.username || p?.usernname || finalUsername;
+            if (!finalRole) finalRole = p?.role || p?.roles || p?.name || p?.rol || null;
+            // if roles is array, pick admin if present
+            if (Array.isArray(finalRole)) {
+              finalRole = finalRole.find((x: any) => String(x).toLowerCase() === 'admin') || finalRole[0];
+            }
           }
+        } catch (e) {
+          // ignore
         }
-        setAuthCookies(token, role, finalUsername || undefined);
+
+        // default to 'user' if still missing
+        if (!finalRole) finalRole = 'user';
+
+        setAuthCookies(token, finalRole, finalUsername || undefined);
         router.push('/');
       } else {
         // backend may return only user info without token
         const chosenUsername = username || data.data?.user?.username || data.user?.username || data.username || null;
+        const chosenRole = role || 'user';
         if (chosenUsername) {
-          setAuthCookies('', role, chosenUsername);
+          setAuthCookies('', chosenRole, chosenUsername);
           router.push('/');
         } else {
           setError('No se recibió token ni username');

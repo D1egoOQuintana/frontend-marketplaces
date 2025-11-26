@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Product, ApiResponse } from '@/types/product';
-import { getAuthToken, getRole } from '@/lib/auth';
+import { getAuthToken, getRoleFallback } from '@/lib/auth';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
@@ -20,19 +20,16 @@ export default function AdminPage() {
   // categories management
   const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
   const [newCategoryName, setNewCategoryName] = useState('');
-  const [role, setRole] = useState<string | null>(getRole());
+  const [role, setRole] = useState<string | null>(getRoleFallback());
   
 
   useEffect(() => {
     fetchProducts();
     fetchCategories();
     const onAuth = (e: any) => {
-      try {
-        const r = (e?.detail?.role) ?? getRole();
-        setRole(r);
-      } catch (err) {
-        setRole(getRole());
-      }
+      const provided = e?.detail?.role;
+      if (provided) setRole(provided);
+      else setRole(getRoleFallback());
     };
     window.addEventListener('auth-changed', onAuth as EventListener);
     return () => window.removeEventListener('auth-changed', onAuth as EventListener);

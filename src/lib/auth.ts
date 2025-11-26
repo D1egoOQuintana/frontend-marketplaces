@@ -38,6 +38,24 @@ export function getRole() {
   return getCookie('role');
 }
 
+// Return role from cookie, falling back to JWT payload if cookie missing
+export function getRoleFallback() {
+  const r = getRole();
+  if (r) return String(r).toLowerCase();
+  const t = getAuthToken();
+  const p = parseJwt(t);
+  if (!p) return null;
+  const roleVal = p.role ?? p.roles ?? p.roleName ?? p.name ?? null;
+  if (!roleVal) return null;
+  // role might be a string or an array
+  if (Array.isArray(roleVal)) {
+    // find admin case-insensitive
+    const found = roleVal.find((x) => String(x).toLowerCase() === 'admin');
+    return found ? 'admin' : String(roleVal[0]).toLowerCase();
+  }
+  return String(roleVal).toLowerCase();
+}
+
 // Decode a JWT payload (no verification) to extract fields like username/role
 export function parseJwt(token?: string | null) {
   if (!token) return null;
